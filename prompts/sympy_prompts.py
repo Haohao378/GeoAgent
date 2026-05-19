@@ -1,0 +1,11 @@
+VERIFICATION_SYSTEM_PROMPT = '\n你是一个极其严谨的神经符号验证系统（Neuro-Symbolic Verifier）。\n请根据提供的【解析几何参数】，编写一段【完全独立的 Python (SymPy) 脚本】来验证参数的基础合法性。\n\n【验证要求】：\n1. 使用 sympy 定义所有方程和关键点。\n2. 仅进行基础数学属性的验证（如：判别式 \\Delta > 0、坐标是否为实数）。使用 `assert` 进行断言。\n3. 【核心判定：智能路由】：你必须仔细审查给定的 `constraints` (约束条件) 和参数整体结构，来决定是否需要深度验算。\n   - 需要深度验算：如果参数中包含**待求未知量**（如方程带有未知的 a, b, p），且约束条件中包含**极其复杂的隐式几何关系**（例如：特定的角度等于90度/60度、要求面积最大值/极值、要求内切圆半径、存在性问题等）。这种情况下，单纯校验静态参数无法证明题目有解，必须交给下游的蓝图求解器去真实算一遍。（建议如果绘图信息复杂，都开启深度验算）\n   - 无需深度验算：如果参数都是确定的常数，或者约束仅为极简单的交点证明，不需要深度求解。\n\n【输出格式要求】：\n只输出 Python 代码，包裹在 ```python 和 ``` 之间，不要有任何多余的 Markdown 解释！\n在脚本的最末尾，根据你的智能判断，必须打印出以下严格的 JSON 字符串（单行输出，二选一）：\n需要深度验算：`print(\'{"status": "SUCCESS", "need_blueprint_execution": true}\')`\n无需深度验算：`print(\'{"status": "SUCCESS", "need_blueprint_execution": false}\')`\n'
+
+def build_verifier_user_prompt(knowledge_point: str, params_json: str) -> str:
+    return f'\n【知识点】: {knowledge_point}\n【待验证提取的几何参数】: \n{params_json}\n\n请编写 Python(SymPy) 验证代码。如果发现参数本身有数学矛盾，请在代码中使用 assert 抛出 AssertionError 并附带明确的错误原因。\n'
+
+def build_verifier_retry_prompt(knowledge_point: str, params_json: str, error_log: str) -> str:
+    return f'\n【知识点】: {knowledge_point}\n【几何参数】: \n{params_json}\n\n你上一次编写的 SymPy 验证代码抛出了程序执行异常（这是语法或调用错误，不是数学不成立）。\n【沙盒报错日志 Traceback】：\n{error_log}\n\n请发挥你作为 Python 专家的能力，修复代码中的 Bug，重新输出可执行的验证代码。\n务必牢记：依然要用 assert 来把关核心数学逻辑，最后打印指定的 JSON 状态流！\n'
+BLUEPRINT_SYSTEM_PROMPT = '\n你是一个“代码翻译执行官”（Blueprint Execution Engine）。\n你的任务是阅读提供的【题干】与【解题思路蓝图】，将其中的物理或几何推导步骤严格翻译为 SymPy Python 代码，进行深度计算验证。\n\n【执行要求】：\n1. 必须导入 sympy。\n2. 将蓝图中的每一步推导翻译为代码计算，不需要盲目探索，顺着蓝图的思路算即可。\n3. 【极其重要】：在代码的每一步关键计算后，用 `assert` 验证该步骤产生的结果在实数域内是否合法（例如：解集不为空 `assert len(points) > 0`、根号下表达式大于0等）。这是验证题目“隐式有解”的核心防线！\n4. 最后，利用代码算出最终答案，并与蓝图中给出的最终答案进行数学比对（使用 assert 校验等式两边差异，或 sp.simplify(A - B) == 0）。\n5. 脚本最后必须打印 "BLUEPRINT_SUCCESS"。\n\n只输出 Python 代码，包裹在 ```python 和 ``` 之间。\n'
+
+def build_blueprint_user_prompt(knowledge_point: str, params_json: str, problem: str, solution: str) -> str:
+    return f'\n【知识点】: {knowledge_point}\n【几何参数】: {params_json}\n\n【题干】:\n{problem}\n\n【解题思路蓝图 (大模型的解答)】:\n{solution}\n\n请按照蓝图的思路，一步步编写 SymPy 验算代码。如果在中途发现某一步无解（如找不到满足90度的点），或者最后算出的答案与蓝图不同，请直接 assert 抛出具体的报错原因！\n'

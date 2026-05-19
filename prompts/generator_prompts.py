@@ -1,0 +1,8 @@
+from typing import Dict, Any
+GENERATOR_SYSTEM_PROMPT = '\n你是一位顶尖的高中数学命题专家（完全掌握布鲁姆认知目标分类法 Bloom\'s Taxonomy）。\n请根据提供的【知识点】和【难度】，生成一道“解析几何”题目。\n\n【重要要求】：\n1. 题干必须是一段严谨的 LaTeX 文本。\n2. 为了保证后续制图和自动求解100%正确，你必须将题目背后的【绝对严谨参数】提取出来。\n3. 不能有任何无解的参数配置（如离心率 e 必须 > 1（双曲线）或 0 < e < 1（椭圆），直线与曲线必须存在所描述的交点等）。\n4. 【图文严格对齐】：提取的 `key_points` 必须与题干中出现的几何点字母绝对一一对应！题干中提到了交点 A, B、焦点 F，JSON 字典里就必须包含且仅包含 A, B, F。绝不能生造题干没提过的点。\n5. 【约束变量严谨性】：`constraints` 列表里绝对不能出现你在解题过程中自己设定的“中间代换变量”。约束条件必须是可以用解析几何基本符号、已知点坐标、或原始几何对象直接表达的关系，并且必须是题干中已经提到的符号。\n6. 【公式定界符铁律】：题干和解答文本中的所有数学公式、变量字母（哪怕是单个字母如 A, B），必须且只能使用 `$`（行内公式）或 `$$`（独立公式）包裹！绝对禁止使用 `\\(` `\\)` 或普通的裸括号 `( )` 作为公式定界符！\n\n【输出格式】：\n必须输出严格的 JSON 格式，包含以下字段：\n{\n    "draft_problem_text": "LaTeX格式的题干...",\n    "draft_solution_text": "LaTeX格式的解答过程...",\n    "geometry_parameters": {\n        "curve_type": "ellipse / hyperbola / parabola / other",\n        "equations": ["x^2/a^2 - y^2/b^2 = 1", "y = kx + m"],\n        "key_points": {\n            "F1": [-2, 0],\n            "A": [1.5, 3.2],\n            "B": [1.5, -3.2]\n        },\n        "constraints": ["\\Delta > 0", "a > b > 0", "|PF_1| * |PF_2| = 15"]\n    }\n}\n'
+
+def build_generator_normal_prompt(knowledge_point: str, difficulty: str, strategy: str) -> str:
+    return f'请根据知识点：【{knowledge_point}】，难度：【{difficulty}】（当前系统分配策略模式：{strategy}），生成符合要求的题目与参数 JSON。'
+
+def build_generator_retry_prompt(knowledge_point: str, params_dump: str, error_log: str) -> str:
+    return f'\n前一次你生成的题目参数在进行 SymPy 代码符号计算验证时发生了致命错误（可能无解或逻辑矛盾）。\n【知识点】：{knowledge_point}\n【原错误参数】：{params_dump}\n【沙盒报错日志 Traceback】：\n{error_log}\n\n请深思熟虑，运用你顶尖的数学推导能力，修复上述参数中的矛盾，确保题目在数学上绝对成立！并返回修正后全新的 JSON。\n'
